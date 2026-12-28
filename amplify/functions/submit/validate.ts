@@ -99,7 +99,8 @@ export function rateLimited(key: string, limit: number, now = Date.now()): boole
   return bucket.count > limit;
 }
 
-/** Retention: spam is quarantined and auto-deleted sooner. */
-export function deleteAfterDays(triage: string): number {
-  return triage === 'spam' ? 30 : 365;
+/** Retention (PRD): held spam 30 days, genuine leads 365 days.
+ *  Reads must also hide rows past deleteAfter; DynamoDB TTL can run late. */
+export function deleteAfterDays(heldSpam: boolean): number {
+  return heldSpam ? 30 : 365;
 }

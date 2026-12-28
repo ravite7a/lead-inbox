@@ -12,5 +12,5 @@ const outputs = Object.values(outputFiles)[0]?.default;
 if (outputs) Amplify.configure(outputs as never);
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode><App /></React.StrictMode>,
+  <React.StrictMode><App hasBackend={Boolean(outputs)} /></React.StrictMode>,
 );

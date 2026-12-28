@@ -1,0 +1,4 @@
+# Replace with a real monitored address before launch.
+Contact: mailto:security@example.com
+Expires: 2027-12-31T00:00:00.000Z
+Preferred-Languages: en

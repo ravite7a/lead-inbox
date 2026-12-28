@@ -1,93 +1,74 @@
 # LeadInbox
 
-Form backend + lead triage for agencies and freelancers. Point any website
-contact form at LeadInbox; submissions land in one inbox, labelled
-**hot / normal / support / spam**, with a one-line summary.
+Show every client what their website brought in, and never let a lead go
+unanswered.
 
-Pattern: Web3Forms-style utility, narrowed to agencies/freelancers with
-triage + alerts as the differentiator. Pricing idea: $19/mo Starter,
-$49/mo Agency.
+LeadInbox is for US freelancers/small web agencies with 5–40 care-plan
+clients (first niche: home services). Every website inquiry goes straight
+to the business owner by email/text, unanswered leads are chased
+(+15/+30/+60 business minutes), and each client gets a branded monthly
+proof-of-value report. Pricing: Solo $39/mo (5 clients), Studio $79
+(15), Agency $149 (40); 14-day trial; $49 founding pilot. No free plan,
+no hot-lead scoring — every genuine lead alerts.
+
+Source of truth: `LeadInbox_business_model_and_PRD.docx` (Dec 28, 2026).
+The PRD validation gate (3 of 10 designers prepay $49 before product code)
+was explicitly overridden by the owner on Dec 28, 2026. Payment proof is
+still outstanding; see `docs/BUSINESS.md`.
 
 ## Stack
-
-- Frontend: React + Vite + TypeScript
+- Frontend: React + Vite + TypeScript (demo mode until backend is wired)
 - Backend: AWS Amplify Gen 2 (`amplify/`)
-  - Auth: email login (Cognito via Amplify)
-  - Data: AppSync + DynamoDB — `FormEndpoint`, `Submission`
-  - Public form submissions use API-key create-only access
-- Triage v1: explainable rules in `src/triage.ts` (no AI key needed).
-  Swap in Bedrock/OpenAI in a Lambda later behind the same interface.
+  - Auth: Cognito email login, **MFA required** (TOTP)
+  - Data: AppSync + DynamoDB — `Agency`, `Client`, `Form`, `Lead`,
+    `LeadEvent`, `MonthlyTotals`; pooled tables, server-stamped
+    `tenantId`, `allow.owner()` isolation, tenant/client/form indexes
+  - Public forms: API-key create-only Lead access via submit Lambda
+    (validation, honeypot, rate limits, spam held for review)
+- Planned, NOT wired yet: API Gateway submit route + persistence,
+  SQS/DLQ, SES email, Twilio SMS, EventBridge escalation, private lead
+  pages, monthly report job/PDF, Stripe billing. See TODOs in
+  `amplify/backend.ts` — do not present these as working.
 
 ## Run locally (demo mode, no AWS needed)
-
 ```bash
 npm install
 npm run dev
 ```
-
-Demo mode saves forms/submissions in browser localStorage so you can click
-through the whole product before connecting AWS.
+Demo mode saves data in browser localStorage. No real leads, no alerts.
 
 ## Connect AWS Amplify
-
-You need: an AWS account and AWS CLI credentials configured locally
-(`aws configure`), or use Amplify Hosting connected to your GitHub repo.
-
-Local sandbox backend:
-
+You need an AWS account (one region; us-east-1 fine) and a small AWS
+Budgets alert set before first deploy. Local sandbox:
 ```bash
 npx ampx sandbox
 ```
+Production: push to GitHub, then Amplify console → Create app → GitHub →
+repo → `main`. The committed `amplify.yml` deploys the Gen 2 backend
+first, then builds the frontend — do not rely on console auto-detection.
+Watch the build log for the backend/CloudFormation phase; a green
+frontend-only build is not proof the backend deployed. Confirm security
+headers from `customHttp.yml`, and confirm no `.env` or
+`amplify_outputs.json` was committed. Do not put real customer leads in
+until persistence/alerts are wired and tested.
 
-This deploys a personal cloud sandbox and generates `amplify_outputs.json`
-(gitignored). The frontend picks it up automatically on next `npm run dev`.
+## Build order (PRD R1–R10)
+1. Deploy; client setup (R1); form connection (R2); start Twilio A2P
+   registration.
+2. Spam holding (R3); owner alerts (R4); private lead page (R5).
+3. Escalation (R6); agency dashboard (R8).
+4. Monthly report (R7); export/deletion (R9).
+5. Cross-agency security tests, outage/restore drills, pilot setup.
+6. Stripe billing (R10) before public launch.
 
-Production: push to GitHub, then in the AWS Amplify console:
-**Create app → GitHub → select repo/branch (`main`)**.
-
-The repo now includes `amplify.yml`, so do not rely on console
-auto-detection alone. That build spec is what deploys the Gen 2 backend
-first (`npx ampx pipeline-deploy --branch $AWS_BRANCH --app-id $AWS_APP_ID`,
-which generates `amplify_outputs.json`) and then builds the frontend
-(`npm run build`, output `dist`). Without the backend phase, the site can
-deploy in demo mode with no real auth/data backend behind it.
-
-First-deploy checklist:
-
-1. Create an empty GitHub repo, unzip, commit, and push to `main`.
-   Confirm `amplify.yml`, `customHttp.yml`, and `.github/` are in the push,
-   and that no `.env` or `amplify_outputs.json` was committed.
-2. In AWS, pick one region and stay there (us-east-1 is fine to start).
-   Set a small AWS Budgets alert before the first deploy.
-3. Amplify console → Create app → GitHub → repo → `main`. Keep the
-   `amplify.yml` build settings as committed.
-4. Watch the build log for the backend phase / CloudFormation deployment,
-   not just a successful frontend build. A green frontend-only build is
-   not proof the backend deployed.
-5. Open the Amplify URL and confirm the security headers from
-   `customHttp.yml` are present. The dashboard still uses localStorage
-   demo data until step 3 under "What is NOT built yet" is wired, so do
-   not put real customer leads in yet.
-
-## What is NOT built yet (next steps, in order)
-
-1. Public submit endpoint (Lambda/API) that embedded forms POST to,
-   runs triage server-side, and writes a `Submission`.
-2. Email + Slack alerts on hot leads (SES + webhook).
-3. Auth-gated dashboard reading real data via Amplify Data client
-   (demo mode uses localStorage today).
-4. Stripe billing ($19 / $49 plans) + submission limits.
-5. Landing page + SEO page: "form backend with Slack alerts".
-
-## Validation before building more
-
-Talk to 10 agencies/freelancers. Offer free migration from their current
-form tool. Charge from the first customer — no free-forever plan.
+Launch checklist (PRD): cross-agency tests pass; simulated email/SMS
+outage loses no leads; backup restored successfully; STOP/export/delete
+tested end to end; legal docs reviewed/published; report totals match
+hand counts for three pilot clients; AWS + Twilio spending alerts set.
 
 ## Security
-
-See [SECURITY.md](./SECURITY.md). In short: owner-isolated data,
-create-only public submit endpoint with validation, honeypot, rate
-limiting and spam quarantine, no PII in logs, MFA, security headers,
-CSV export + delete-all-data, spam auto-deleted after 30 days.
-Privacy policy template: `docs/PRIVACY-TEMPLATE.md` (legal review needed).
+See [SECURITY.md](./SECURITY.md). In short: server-stamped tenant
+isolation, MFA required, create-only public submit with spam holding,
+no PII in logs, retention 365d leads / 30d held spam, excluded
+industries cannot be added, no SOC 2 (stated plainly).
+Privacy template: `docs/PRIVACY-TEMPLATE.md` (legal review needed).

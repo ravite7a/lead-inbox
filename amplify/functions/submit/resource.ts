@@ -6,5 +6,6 @@ export const submitFunction = defineFunction({
   timeoutSeconds: 10,
   memoryMB: 256,
   // No secrets in code. Add via Amplify secrets / Secrets Manager, e.g.:
-  // environment: { SES_FROM_EMAIL: secret('SES_FROM_EMAIL') }
+  // SES_FROM_EMAIL, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, STRIPE_SECRET_KEY
+  // (none of SES/Twilio/Stripe are wired yet — see backend.ts TODOs).
 });
